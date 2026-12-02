@@ -8,7 +8,8 @@
     "install-browser": "puppeteer browsers install chrome",
     "dev": "node src/index.js",
     "lint:prettier:check": "prettier --check .",
-    "lint:prettier:write": "prettier --write ."
+    "lint:prettier:write": "prettier --write .",
+    "commit": "cz"
   },
   "author": "Elber",
   "license": "ISC",
@@ -22,6 +23,12 @@
     "puppeteer-extra-plugin-stealth": "^2.11.2"
   },
   "devDependencies": {
+    "cz-conventional-changelog": "^3.3.0",
     "puppeteer-real-browser": "^1.4.4"
+  },
+  "config": {
+    "commitizen": {
+      "path": "./node_modules/cz-conventional-changelog"
+    }
   }
 }
