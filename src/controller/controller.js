@@ -940,7 +940,7 @@ export const getHtml = async (request, response) => {
               case "geekhunter":
                 container =
                   document.querySelector("div job-details") ||
-                  document.querySelector('div[class*="vacancy-description"]') 
+                  document.querySelector('div[class*="vacancy-description"]');
                 break;
 
               default:
