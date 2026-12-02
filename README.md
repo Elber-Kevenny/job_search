@@ -1,8 +1,8 @@
 # 🚀 Job Scraper API (Node.js + Puppeteer)
 
-API desenvolvida em **Node.js** utilizando **Puppeteer** e **Puppeteer Extra (Stealth Plugin)** para realizar scraping automatizado de vagas de emprego em múltiplos portais (Indeed, Jooble, Glassdoor, Empregos.com, Solides, Gupy, Devvagas e Remotar).
+API desenvolvida em **Node.js** utilizando **Puppeteer** e **Puppeteer Extra (Stealth Plugin)** para realizar scraping automatizado de vagas em múltiplos portais (Indeed, Jooble, Glassdoor, Empregos.com, Solides, Gupy, Devvagas, Remotar e InfoJobs), além de fontes brasileiras como Vagas.com, GeekHunter e Jobicy.
 
-O sistema conta com um pipeline inteligente de duas etapas: filtragem preliminar por termos proibidos no título e validação profunda de requisitos na descrição completa da vaga.
+O sistema conta com um pipeline inteligente de duas etapas: filtragem preliminar por termos proibidos no título e validação profunda de requisitos na descrição completa da vaga. Para páginas sem seletores conhecidos, tenta extrair vagas estruturadas por JSON-LD (`JobPosting`).
 
 ---
 
@@ -27,6 +27,15 @@ O sistema conta com um pipeline inteligente de duas etapas: filtragem preliminar
 4. **Filtro de Descrição (Etapa 2)**: Abre individualmente a página de cada vaga aprovada no título, extrai o texto completo da descrição e realiza uma nova validação rigorosa de termos proibidos.
 5. **Retorno da API**: Retorna uma lista limpa contendo o título, a URL oficial e o texto da descrição de todas as vagas aprovadas.
 
+### Fontes e formas de extração adicionais
+
+- **Vagas.com**: busca HTML por palavra-chave, ordenada pelas vagas mais recentes; consulta os detalhes e metadados estruturados de cada anúncio.
+- **GeekHunter**: extração HTML paginada; consulta as três primeiras páginas, filtra os anúncios pelo termo de busca e extrai detalhes da vaga.
+- **Jobicy**: API JSON de vagas remotas, filtrada para localização no Brasil e por tag quando a busca menciona uma tecnologia suportada.
+- **JSON-LD**: extração de datas, empresa, contrato e modalidade quando a página publica objetos `JobPosting` em `application/ld+json`.
+
+As novas fontes estão restritas a vagas no Brasil. A API retorna os dados de modalidade, tipo de contrato, senioridade e data quando a fonte os disponibiliza; confirme os requisitos no anúncio original.
+
 ---
 
 ## ⚙️ Configuração e Execução
@@ -48,6 +57,15 @@ Envie uma requisição `POST` para o endpoint da aplicação contendo o JSON com
 {
   "keyWord": "Desenvolvedor Full Stack",
   "name": "devvagas"
+}
+```
+
+Para consultar uma API pública, use o nome da fonte:
+
+```json
+{
+  "keyWord": "typescript",
+  "name": "jobicy"
 }
 ```
 
