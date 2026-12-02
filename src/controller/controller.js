@@ -1,5 +1,6 @@
 import puppeteer from "puppeteer-extra";
 import StealthPlugin from "puppeteer-extra-plugin-stealth";
+import { fetchBrazilJobs, isBrazilJobSource } from "./jobSources.js";
 
 puppeteer.use(StealthPlugin());
 
@@ -39,6 +40,18 @@ const URLS = [
   {
     url: "https://www2.infojobs.com.br/vagas.aspx?palabra=",
     name: "infojobs",
+  },
+  {
+    url: "https://www.vagas.com.br/vagas/pesquisas",
+    name: "vagas.com",
+  },
+  {
+    url: "https://www.geekhunter.com/pt/vagas?searchTerm=",
+    name: "geekhunter",
+  },
+  {
+    url: "https://jobicy.com/api/v2/remote-jobs",
+    name: "jobicy",
   },
 ];
 
@@ -100,6 +113,36 @@ export const getHtml = async (request, response) => {
   }
 
   try {
+    // if (isBrazilJobSource(pegarVagas.name)) {
+    //   const jobs = await fetchBrazilJobs(pegarVagas.name, keyWord);
+    //   const escapeRegex = (string) =>
+    //     string.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    //   const hasForbiddenTerm = (text) =>
+    //     termosProibidos.some((term) => {
+    //       const escapedTerm = escapeRegex(term);
+    //       const hasSpecialCharacters = /[^a-zA-Z0-9\s]/.test(term);
+    //       const pattern = hasSpecialCharacters
+    //         ? escapedTerm
+    //         : `\\b${escapedTerm}\\b`;
+    //       return new RegExp(pattern, "i").test(text);
+    //     });
+    //   const validJobs = jobs.filter(
+    //     (job) =>
+    //       !hasForbiddenTerm(job.title) &&
+    //       !hasForbiddenTerm(
+    //         `Modalidade: ${job.remote} Descrição: ${job.description}`,
+    //       ),
+    //   );
+
+    //   if (validJobs.length === 0) {
+    //     return response.status(404).send({
+    //       message: "Nenhuma vaga válida após aplicar o filtro de descrição.",
+    //     });
+    //   }
+
+    //   return response.status(200).send(validJobs);
+    // }
+
     browser = await puppeteer.launch({
       headless: false,
       args: [
@@ -115,7 +158,7 @@ export const getHtml = async (request, response) => {
     let result = [];
 
     if (pegarVagas.name === "indeed") {
-      const maxPages = 3; // manter o maximo de 3 páginas ou 50 vagas
+      const maxPages = 2; // manter o maximo de 3 páginas ou 50 vagas
       for (let i = 0; i < maxPages; i++) {
         const startValue = i * 10;
 
@@ -169,6 +212,83 @@ export const getHtml = async (request, response) => {
 
         await new Promise((resolve) => setTimeout(resolve, 2000));
       }
+    } else if (pegarVagas.name === "geekhunter") {
+      const maxPages = 5;
+      for (let i = 0; i < maxPages; i++) {
+        const startValue = i;
+        let query = encodeURIComponent(keyWord);
+        if (startValue === 0) {
+          query = encodeURIComponent(keyWord);
+        }
+        query = encodeURIComponent(keyWord) + `&page=${startValue}`;
+        const URL = pegarVagas.url + query;
+
+        console.log(`Acessando Geekhunter (Página: ${i}) ${URL}`);
+        await page.goto(URL, { waitUntil: "networkidle2", timeout: 45000 });
+        await page.keyboard.press("Escape");
+        await page.evaluate(() => {
+          const overlay = document.querySelectorAll(
+            '[role="dialog"], div[class*="modal"], div[class*="overlay"]',
+          );
+          overlay.forEach((el) => el.remove());
+        });
+
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        const pageResult = await page.evaluate(() => {
+          let linkElement = Array.from(document.querySelectorAll("div h3 a "));
+          return linkElement.map((link) => {
+            const anchor = link.tagName === "A" ? link : link.closest("a");
+            return {
+              title: link.textContent.trim(),
+              url: anchor ? anchor.href : null,
+            };
+          });
+        });
+        console.log(
+          `✨ Encontradas ${pageResult.length} vagas brutas na página ${i}`,
+        );
+        result.push(...pageResult);
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+      }
+    } else if (pegarVagas.name === "empregos.com") {
+    } else if (pegarVagas.name === "gupy") {
+      const maxPages = 5;
+      for (let i = 0; i < maxPages; i++) {
+        const startValue = i;
+        let query = encodeURIComponent(keyWord);
+        if (startValue === 0) {
+          query = encodeURIComponent(keyWord);
+        }
+        query = encodeURIComponent(keyWord) + `?page=${startValue}`;
+        const URL = pegarVagas.url + query;
+
+        console.log(`Acessando Gupy (Página: ${i}) ${URL}`);
+        await page.goto(URL, { waitUntil: "networkidle2", timeout: 45000 });
+        await page.keyboard.press("Escape");
+        await page.evaluate(() => {
+          const overlay = document.querySelectorAll(
+            '[role="dialog"], div[class*="modal"], div[class*="overlay"]',
+          );
+          overlay.forEach((el) => el.remove());
+        });
+
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        const pageResult = await page.evaluate(() => {
+          let linkElement = Array.from(document.querySelectorAll("div a h3"));
+          return linkElement.map((link) => {
+            const anchor = link.tagName === "A" ? link : link.closest("a");
+            return {
+              title: link.textContent.trim(),
+              url: anchor ? anchor.href : null,
+            };
+          });
+        });
+        console.log(
+          `✨ Encontradas ${pageResult.length} vagas brutas na página ${i}`,
+        );
+        result.push(...pageResult);
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+      }
     } else if (pegarVagas.name === "empregos.com") {
       const maxPages = 36;
       for (let i = 0; i < maxPages; i++) {
@@ -220,7 +340,7 @@ export const getHtml = async (request, response) => {
         result.push(...pageResult);
       }
     } else if (pegarVagas.name === "jooble") {
-      const maxPages = 5;
+      const maxPages = 3;
       const query = encodeURIComponent(keyWord) + `&p=${maxPages}`;
       const URL = pegarVagas.url + query;
 
@@ -386,7 +506,7 @@ export const getHtml = async (request, response) => {
         overlays.forEach((el) => el.remove());
       });
 
-      const maxScrolls = 5;
+      const maxScrolls = 7;
       for (let i = 0; i < maxScrolls; i++) {
         console.log(
           `⬇️ Rolando Infojobs para carregar mais vagas (${i + 1}/${maxScrolls})...`,
@@ -426,7 +546,7 @@ export const getHtml = async (request, response) => {
       if (name.toLowerCase() === "glassdoor") {
         query =
           keyWord.trim().replace(/\s+/g, "-") +
-          "-SRCH_IL.0,15_IS12226_KO16,43.htm?jl=1010287906099&srs=JV_APPLYPANE";
+          "-vagas-SRCH_KO0,13.htm?remoteWorkType=1&fromAge=7&applicationType=1";
       } else if (name.toLowerCase() === "solides") {
         query = keyWord.trim().replace(/\s+/g, "-");
       } else {
@@ -451,9 +571,6 @@ export const getHtml = async (request, response) => {
         switch (siteName) {
           case "solides":
             linkElement = Array.from(document.querySelectorAll("h2 a"));
-            break;
-          case "gupy":
-            linkElement = Array.from(document.querySelectorAll("h3 a"));
             break;
 
           case "remotar":
@@ -495,7 +612,7 @@ export const getHtml = async (request, response) => {
         overlays.forEach((el) => el.remove());
       });
 
-      const maxCliques = 5;
+      const maxCliques = 6;
       let cliquesRealizados = 0;
 
       while (cliquesRealizados < maxCliques) {
@@ -543,6 +660,54 @@ export const getHtml = async (request, response) => {
       });
 
       result.push(...pageResult);
+    }
+
+    if (result.length === 0) {
+      result = await page.evaluate(() => {
+        const jobPostings = [];
+
+        const visit = (value) => {
+          if (Array.isArray(value)) {
+            value.forEach(visit);
+            return;
+          }
+          if (!value || typeof value !== "object") return;
+
+          const types = Array.isArray(value["@type"])
+            ? value["@type"]
+            : [value["@type"]];
+          if (types.includes("JobPosting")) {
+            jobPostings.push({
+              title: value.title,
+              url: value.url || value.sameAs,
+              company: value.hiringOrganization?.name,
+              description: value.description,
+              publicationDate: value.datePosted,
+              remote:
+                value.jobLocationType === "TELECOMMUTE" ? "Remote" : undefined,
+              contractType: value.employmentType,
+              source: location.hostname,
+            });
+            return;
+          }
+
+          Object.values(value).forEach(visit);
+        };
+
+        document
+          .querySelectorAll('script[type="application/ld+json"]')
+          .forEach((script) => {
+            try {
+              visit(JSON.parse(script.textContent || ""));
+            } catch (error) {
+              console.warn("Ignoring malformed JSON-LD job data.", error);
+            }
+          });
+
+        return jobPostings.filter(
+          (job) => typeof job.title === "string" && typeof job.url === "string",
+        );
+      });
     }
 
     console.log(`--- VAGAS CAPTURADAS NO TOTAL (RAW): ${result.length} ---`);
@@ -608,7 +773,15 @@ export const getHtml = async (request, response) => {
             waitUntil: "domcontentloaded",
             timeout: 65000,
           });
-          await new Promise((resolve) => setTimeout(resolve, 6000));
+          if (pegarVagas.name === "indeed") {
+            await new Promise((resolve) => setTimeout(resolve, 6000));
+            await page.keyboard.press("Escape");
+          }
+          if (pegarVagas.name === "jooble") {
+            await new Promise((resolve) => setTimeout(resolve, 6000));
+            await page.keyboard.press("Escape");
+          }
+          await new Promise((resolve) => setTimeout(resolve, 2000));
           await page.keyboard.press("Escape");
 
           if (pegarVagas.name === "glassdoor") {
@@ -739,7 +912,9 @@ export const getHtml = async (request, response) => {
                 break;
 
               case "gupy":
-                container = document.querySelector("div li span");
+                container = document.querySelector(
+                  "div[data-testid='content-wrapper']",
+                );
                 break;
 
               case "devvagas":
@@ -762,6 +937,11 @@ export const getHtml = async (request, response) => {
                   document.querySelector('div[class*="vacancy-description"]') ||
                   document.querySelector("main");
                 break;
+              case "geekhunter":
+                container =
+                  document.querySelector("div job-details") ||
+                  document.querySelector('div[class*="vacancy-description"]') 
+                break;
 
               default:
                 break;
@@ -773,7 +953,9 @@ export const getHtml = async (request, response) => {
             };
           }, pegarVagas.name);
 
-          const fullTextToFilter = `Modalidade: ${pageData.modalidadeText} Descrição ${pageData.descriptionText}`;
+          const descriptionText =
+            pageData.descriptionText || vaga.description || "";
+          const fullTextToFilter = `Modalidade: ${pageData.modalidadeText || vaga.remote || ""} Descrição ${descriptionText}`;
 
           const descTemTermoProibido = termosProibidos.some((termo) => {
             const termoEscapado = escapeRegex(termo);
@@ -789,8 +971,14 @@ export const getHtml = async (request, response) => {
             vagasComDescricao.push({
               title: vaga.title,
               url: vaga.url,
-              description: pageData.descriptionText,
-              modalidade: pageData.modalidadeText || "Não informada",
+              company: vaga.company,
+              description: descriptionText,
+              publicationDate: vaga.publicationDate,
+              modalidade:
+                pageData.modalidadeText || vaga.remote || "Não informada",
+              contractType: vaga.contractType,
+              seniority: vaga.seniority,
+              source: vaga.source,
             });
           } else {
             console.log(`🚫 Vaga rejeitada pela descrição: "${vaga.title}"`);
